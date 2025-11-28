@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dulce Bom - Sistema de Gestión</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    
+    <style>
+        /* --- TEMA VERDE CORPORATIVO --- */
+        :root { --primary-green: #0b4d2a; --active-green: #198754; --bg-light: #f4f7f6; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg-light); overflow-x: hidden; }
+        
+        /* --- ESTILOS GENERALES --- */
+        .login-bg { background-color: var(--primary-green); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .login-card { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 15px 30px rgba(0,0,0,0.2); width: 100%; max-width: 400px; }
+        
+        /* --- LAYOUT & SIDEBAR --- */
+        #wrapper { display: flex; width: 100%; transition: all 0.3s; }
+        #sidebar-wrapper { 
+            min-width: 260px; max-width: 260px; 
+            background-color: var(--primary-green); color: white; 
+            min-height: 100vh; display: flex; flex-direction: column; 
+            transition: all 0.3s;
+        }
+        .sidebar-brand { padding: 25px; font-size: 1.5rem; font-weight: bold; display: flex; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .sidebar-menu { flex-grow: 1; padding-top: 20px; }
+        .sidebar-item { padding: 15px 25px; color: #ccc; text-decoration: none; display: flex; align-items: center; transition: all 0.3s; border-left: 5px solid transparent; font-size: 1rem; }
+        .sidebar-item:hover { color: white; background: rgba(255,255,255,0.1); }
+        .sidebar-item.active { background-color: rgba(255,255,255,0.1); color: white; border-left: 5px solid #fff; }
+        .sidebar-item i { margin-right: 15px; font-size: 1.2rem; }
+        .user-footer { padding: 20px; border-top: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); }
+        #page-content-wrapper { width: 100%; padding: 30px; transition: all 0.3s; }
+        
+        /* --- RESPONSIVE MOBILE (CELULAR) --- */
+        @media (max-width: 768px) {
+            #sidebar-wrapper { margin-left: -260px; position: fixed; z-index: 1000; height: 100%; }
+            #wrapper.toggled #sidebar-wrapper { margin-left: 0; }
+            #page-content-wrapper { width: 100%; padding: 15px; }
+            
+            /* Fondo oscuro cuando el menú está abierto en móvil */
+            #wrapper.toggled #page-content-wrapper::before {
+                content: ""; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                background: rgba(0,0,0,0.5); z-index: 999;
+            }
+        }
+
+        /* CARDS Y TABLAS */
+        .stat-card { background: white; border-radius: 15px; padding: 25px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: none; height: 100%; }
+        .stat-title { color: #6c757d; font-size: 0.9rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+        .stat-value { font-size: 2.5rem; font-weight: bold; color: var(--primary-green); }
+        .table-card { background: white; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); overflow: hidden; margin-top: 25px; }
+        .table-card-header { padding: 20px 30px; background: white; border-bottom: 1px solid #f0f0f0; font-weight: bold; font-size: 1.1rem; }
+        .table-custom th { background-color: #fafafa; color: #555; font-weight: 600; padding: 15px; }
+        .table-custom td { padding: 15px; vertical-align: middle; }
+
+        /* RECIBO GENERADOR */
+        .recibo-container { background: white; border: 2px dashed #198754; padding: 30px; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
+        .recibo-title { color: var(--primary-green); font-weight: 900; font-size: 1.5rem; letter-spacing: 2px; margin: 0; }
+        .recibo-final-total { font-size: 1.5rem; font-weight: 900; color: var(--primary-green); }
+        .qr-corner { position: absolute; top: 20px; right: 20px; padding: 5px; background: white; }
+
+        /* IMPRESIÓN */
+        @media print {
+            body * { visibility: hidden; }
+            #sidebar-wrapper, #loginSection, .btn, .no-print, nav, header { display: none !important; }
+            .modal { position: absolute; left: 0; top: 0; margin: 0; padding: 0; overflow: visible!important; }
+            .modal-dialog { margin: 0; padding: 0; max-width: 100%; width: 100%; }
+            .modal-content { border: none; box-shadow: none; }
+            #reciboArea, #reciboArea * { visibility: visible; }
+            #reciboArea { width: 100%; margin: 0; padding: 20px; border: 1px solid #ddd !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loginSection" class="login-bg">
+        <div class="login-card">
+            <div class="text-center mb-4">
+                <i class="bi bi-cup-hot-fill text-success" style="font-size: 4rem;"></i>
+                <h2 class="fw-bold mt-3" style="color: var(--primary-green);">DULCE BOM</h2>
+                <p class="text-muted" id="formTitle">Acceso Administrativo</p>
+            </div>
+            <div id="formLogin">
+                <div class="form-floating mb-3"><input type="email" class="form-control" id="loginEmail" value="admin@uch.pe"><label>Correo</label></div>
+                <div class="form-floating mb-4"><input type="password" class="form-control" id="loginPass" value="123456"><label>Contraseña</label></div>
+                <button onclick="login()" class="btn btn-success w-100 py-3 fs-5 fw-bold shadow-sm">Ingresar</button>
+                <div class="mt-4 text-center d-flex justify-content-between"><a href="#" onclick="toggleForms('recover')" class="small text-muted">¿Olvidaste tu contraseña?</a><a href="#" onclick="toggleForms('register')" class="small fw-bold text-success">Crear cuenta</a></div>
+            </div>
+            <div id="formRegister" style="display: none;">
+                <div class="form-floating mb-3"><input type="text" class="form-control" id="regNombre" placeholder="Nombre"><label>Nombre</label></div>
+                <div class="form-floating mb-3"><input type="email" class="form-control" id="regEmail" placeholder="Correo"><label>Correo</label></div>
+                <div class="form-floating mb-4"><input type="password" class="form-control" id="regPass" placeholder="Contraseña"><label>Contraseña</label></div>
+                <button onclick="registerUser()" class="btn btn-primary w-100 py-3 fw-bold mb-3">Registrar</button>
+                <button onclick="toggleForms('login')" class="btn btn-outline-secondary w-100">Volver</button>
+            </div>
+            <div id="formRecover" style="display: none;">
+                <div class="alert alert-warning small p-2 mb-3">Ingresa tu correo y nueva contraseña.</div>
+                <div class="form-floating mb-3"><input type="email" class="form-control" id="recEmail"><label>Correo</label></div>
+                <div class="form-floating mb-4"><input type="password" class="form-control" id="recPass"><label>Nueva Contraseña</label></div>
+                <button onclick="recoverPass()" class="btn btn-warning text-white w-100 py-3 fw-bold mb-3">Restablecer</button>
+                <button onclick="toggleForms('login')" class="btn btn-outline-secondary w-100">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex" id="wrapper" style="display: none;">
+        <div id="sidebar-wrapper">
+            <div class="sidebar-brand"><i class="bi bi-cup-hot-fill me-3"></i> Dulce Bom</div>
+            <div class="sidebar-menu">
+                <a href="#" class="sidebar-item active" onclick="loadView('dashboard', this); toggleMenuMobile();"><i class="bi bi-speedometer2"></i> Dashboard</a>
+                <a href="#" class="sidebar-item" onclick="loadView('ventas', this); toggleMenuMobile();"><i class="bi bi-cart3"></i> Ventas/Pedidos</a>
+                <a href="#" class="sidebar-item" onclick="loadView('clientes', this); toggleMenuMobile();"><i class="bi bi-people-fill"></i> Clientes</a>
+                <a href="#" class="sidebar-item" onclick="loadView('reportes', this); toggleMenuMobile();"><i class="bi bi-file-earmark-bar-graph"></i> Reportes</a>
+                <a href="#" class="sidebar-item" onclick="loadView('mensajes', this); toggleMenuMobile();"><i class="bi bi-chat-quote"></i> Mensajes</a>
+                <a href="#" class="sidebar-item" onclick="loadView('auditoria', this); toggleMenuMobile();"><i class="bi bi-shield-lock-fill"></i> Auditoría</a>
+            </div>
+            <div class="user-footer">
+                <div class="d-flex align-items-center justify-content-between text-white"><div class="d-flex align-items-center"><div class="rounded-circle bg-white text-success d-flex justify-content-center align-items-center me-2" style="width: 35px; height: 35px;"><i class="bi bi-person-fill"></i></div><span id="userNameDisplay">Admin</span></div><a href="#" onclick="logout()" class="text-white-50"><i class="bi bi-box-arrow-right fs-5"></i></a></div>
+            </div>
+        </div>
+
+        <div id="page-content-wrapper">
+            <button class="btn btn-success d-md-none mb-3 shadow-sm" onclick="document.getElementById('wrapper').classList.toggle('toggled')">
+                <i class="bi bi-list me-1"></i> Menú
+            </button>
+
+            <div id="view-dashboard" class="animate-fade">
+                <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap">
+                    <div><h2 class="fw-bold text-dark mb-0">Hola, <span id="dashUser">Usuario</span></h2><p class="text-muted">Resumen de actividad</p></div>
+                    <span class="badge bg-success px-3 py-2 rounded-pill mt-2 mt-md-0">Sistema Online</span>
+                </div>
+                <div class="row g-4">
+                    <div class="col-md-6"><div class="stat-card d-flex justify-content-between align-items-center"><div><div class="stat-title">Ingresos</div><div class="stat-value" id="dashIngresos">S/ 0.00</div></div><div class="bg-light rounded-circle p-3 text-success"><i class="bi bi-cash-stack fs-1"></i></div></div></div>
+                    <div class="col-md-6"><div class="stat-card d-flex justify-content-between align-items-center"><div><div class="stat-title">Pedidos</div><div class="stat-value-secondary" id="dashPendientes">0</div></div><div class="bg-light rounded-circle p-3 text-warning"><i class="bi bi-bag-check-fill fs-1"></i></div></div></div>
+                </div>
+                <div class="table-card"><div class="table-card-header text-success">Clientes Frecuentes</div><div class="table-responsive"><table class="table table-custom mb-0"><thead><tr><th class="ps-4">Cliente</th><th>Pedidos</th><th>Total</th><th>Estado</th></tr></thead><tbody id="tableTopClientes"></tbody></table></div></div>
+            </div>
+
+            <div id="view-ventas" style="display: none;">
+                <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+                    <h3 class="fw-bold text-dark mb-0">Gestión de Ventas</h3>
+                    <button class="btn btn-success shadow-sm fw-bold px-4" onclick="abrirModalVenta('crear')"><i class="bi bi-cart-plus-fill me-2"></i> Agregar Pedido</button>
+                </div>
+                <div class="table-card"><div class="table-card-header text-success"><i class="bi bi-clock-history me-2"></i> Historial Reciente</div><div class="table-responsive"><table class="table table-custom mb-0 align-middle"><thead><tr><th class="ps-4">#ID</th><th>Fecha</th><th>Cliente</th><th>Producto</th><th>Total</th><th>Acciones</th></tr></thead><tbody id="tablePedidosVentas"></tbody></table></div></div>
+            </div>
+
+            <div id="view-clientes" style="display: none;">
+                <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+                    <h3 class="fw-bold text-dark mb-0">Directorio de Clientes</h3>
+                    <button class="btn btn-success shadow-sm fw-bold px-4" onclick="prepararCliente('crear')"><i class="bi bi-person-plus-fill me-2"></i> Nuevo Cliente</button>
+                </div>
+                <div class="stat-card p-0 overflow-hidden">
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover mb-0">
+                            <thead class="table-dark"><tr><th class="ps-4 py-3">Nombre</th><th class="py-3">Correo</th><th class="py-3">Teléfono</th><th class="py-3">Ubicación</th><th class="py-3 text-end pe-4">Acciones</th></tr></thead>
+                            <tbody id="tableClientesFull"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-reportes" style="display: none;">
+                <h3 class="fw-bold mb-4 text-dark">Reportes de Ventas</h3>
+                <div class="stat-card mb-4">
+                    <div class="row g-3">
+                        <div class="col-md-4"><label class="form-label fw-bold">Fecha Inicio</label><input type="date" id="fechaInicio" class="form-control"></div>
+                        <div class="col-md-4"><label class="form-label fw-bold">Fecha Fin</label><input type="date" id="fechaFin" class="form-control"></div>
+                        <div class="col-md-4"><label class="form-label fw-bold d-none d-md-block">&nbsp;</label><button onclick="generarReporte()" class="btn btn-success w-100"><i class="bi bi-search me-2"></i>Generar Reporte</button></div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div id="reporteResumen" class="mb-3"></div>
+                    <div class="table-responsive"><table class="table table-hover align-middle"><thead class="table-light"><tr><th>#ID</th><th>Fecha</th><th>Cliente</th><th>Teléfono</th><th>Producto</th><th>Total</th><th>Descuento</th></tr></thead><tbody id="tableReportes"></tbody></table></div>
+                </div>
+            </div>
+
+            <div id="view-mensajes" style="display: none;">
+                <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+                    <h3 class="fw-bold text-dark mb-0">Mensajes Personalizados</h3>
+                    <button class="btn btn-success shadow-sm fw-bold px-4" onclick="crearMensaje()"><i class="bi bi-chat-plus-fill me-2"></i> Nuevo</button>
+                </div>
+                <div class="stat-card"><div class="table-responsive"><table class="table table-hover align-middle"><thead class="table-light"><tr><th>#ID</th><th>Mensaje</th><th class="text-end">Acciones</th></tr></thead><tbody id="tableMensajes"></tbody></table></div></div>
+            </div>
+
+            <div id="view-auditoria" style="display: none;">
+                <h3 class="fw-bold mb-4 text-dark">Registro de Seguridad</h3>
+                <div class="stat-card"><div class="table-responsive"><table class="table table-hover align-middle"><thead class="table-light"><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Detalle</th></tr></thead><tbody id="tableAuditoria"></tbody></table></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalVenta" tabindex="-1" data-bs-backdrop="static">
+        <div class="modal-dialog modal-xl modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-white border-bottom-0 pb-0"><h5 class="modal-title fw-bold text-success" id="modalVentaTitle">Registrar Nuevo Pedido</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body p-4 bg-light">
+                    <div class="row">
+                        <div class="col-lg-5 mb-4">
+                            <div class="bg-white p-4 rounded shadow-sm border">
+                                <div class="mb-3"><label class="form-label fw-bold small text-muted">1. CLIENTE</label><input list="clientesList" id="clienteSelect" class="form-control" placeholder="Buscar cliente..." oninput="buscarCliente()"><datalist id="clientesList"></datalist></div>
+                                <div class="row mb-3 g-2"><div class="col"><input type="text" id="cTel" class="form-control bg-light" placeholder="Teléfono" readonly></div><div class="col"><input type="text" id="cDir" class="form-control bg-light" placeholder="Dirección" readonly></div></div>
+                                <div class="mb-3"><label class="form-label fw-bold small text-muted">2. PRODUCTO</label><select id="prodModelo" class="form-select" onchange="actualizarPrecioProducto()"><option value="" data-precio="">-- Seleccionar Producto --</option><option value="Torta de Chocolate" data-precio="50.00">Torta de Chocolate - S/ 50.00</option><option value="Torta de Vainilla" data-precio="45.00">Torta de Vainilla - S/ 45.00</option><option value="Red Velvet" data-precio="60.00">Red Velvet - S/ 60.00</option><option value="Tres Leches" data-precio="40.00">Tres Leches - S/ 40.00</option><option value="Cheesecake Fresa" data-precio="55.00">Cheesecake Fresa - S/ 55.00</option><option value="Varios" data-precio="">Otro (Escribir manual)</option></select></div>
+                                <div class="row mb-4"><div class="col-7"><label class="form-label fw-bold small text-muted">MONTO</label><div class="input-group"><span class="input-group-text">S/</span><input type="number" id="prodMonto" class="form-control" onkeyup="actualizarVistaPrevia()" onchange="actualizarVistaPrevia()"></div></div><div class="col-5"><label class="form-label fw-bold small text-muted">DESC %</label><input type="number" id="prodDesc" class="form-control" value="0" onkeyup="actualizarVistaPrevia()"></div></div>
+                                <div class="mb-4 bg-light p-3 rounded border"><label class="form-label fw-bold small text-muted">3. MENSAJE</label><select id="msgSelect" class="form-select mb-2" onchange="document.getElementById('msgFinal').value=this.value; actualizarVistaPrevia();"><option value="">-- Rápidos --</option></select><textarea id="msgFinal" class="form-control" rows="2" onkeyup="actualizarVistaPrevia()"></textarea></div>
+                                <button id="btnActionVenta" onclick="procesarVenta()" class="btn btn-success w-100 py-3 fw-bold fs-5 shadow-sm">Confirmar Venta</button>
+                            </div>
+                        </div>
+                        <div class="col-lg-7 d-flex justify-content-center align-items-start">
+                            <div id="reciboPlaceholder" class="text-center p-5 text-muted border rounded-3 bg-white w-100 shadow-sm" style="border-style: dashed !important; border-width: 3px !important;"><i class="bi bi-receipt-cutoff display-1 opacity-25"></i><h4 class="mt-3">Vista Previa</h4><p>Complete los datos para ver el recibo.</p></div>
+                            <div id="reciboArea" class="recibo-container d-none w-100" style="max-width: 500px;">
+                                <div id="qrcode" class="qr-corner"></div>
+                                <div class="recibo-header"><h1 class="recibo-title">DULCE BOM</h1><div class="recibo-subtitle">Recibo de Venta Electrónico</div><div class="text-muted small mt-1" id="rFecha">Fecha: --/--/----</div></div>
+                                <div class="recibo-section-title">Cliente</div><div class="recibo-data" id="rCliente">--</div>
+                                <div class="row"><div class="col-6"><div class="recibo-section-title">Contacto</div><div class="recibo-data small" id="rContacto">--</div></div><div class="col-6"><div class="recibo-section-title">Dirección</div><div class="recibo-data small" id="rDireccion">--</div></div></div>
+                                <div class="mt-2"><div class="recibo-section-title">Descripción</div><div class="recibo-data" id="rDetalle">--</div></div>
+                                <div class="recibo-total-section"><div class="recibo-total-row text-muted"><span>Subtotal</span><span>S/ <span id="rSubtotal">0.00</span></span></div><div class="recibo-total-row text-danger"><span>Descuento</span><span>- S/ <span id="rDescuento">0.00</span></span></div><hr><div class="recibo-total-row align-items-center"><span class="fs-5 fw-bold text-dark">TOTAL</span><span class="recibo-final-total">S/ <span id="rTotal">0.00</span></span></div></div>
+                                <div class="recibo-msg">"<span id="rMsg"></span>"</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalCliente" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white"><h5 class="modal-title fw-bold" id="modalClienteTitle">Nuevo Cliente</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body p-4">
+                    <div class="mb-3"><label class="form-label fw-bold small text-muted">NOMBRE</label><input type="text" id="newCliNombre" class="form-control"></div>
+                    <div class="mb-3"><label class="form-label fw-bold small text-muted">CORREO</label><input type="email" id="newCliCorreo" class="form-control"></div>
+                    <div class="row"><div class="col-md-6 mb-3"><label class="form-label fw-bold small text-muted">TELÉFONO</label><input type="text" id="newCliTel" class="form-control"></div><div class="col-md-6 mb-3"><label class="form-label fw-bold small text-muted">UBICACIÓN</label><input type="text" id="newCliDir" class="form-control"></div></div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" id="btnGuardarCliente" class="btn btn-success fw-bold" onclick="procesarGuardadoCliente()">Guardar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalVerTicket" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+            <div class="modal-content" style="height: 90vh;">
+                <div class="modal-header border-bottom-0">
+                    <h5 class="modal-title fw-bold text-success">Vista del Recibo</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-0 bg-light d-flex justify-content-center align-items-center position-relative">
+                    <div class="text-center position-absolute w-100" style="z-index: 0;">
+                        <div class="spinner-border text-success" role="status"></div>
+                        <p class="mt-2 text-muted small">Cargando recibo...</p>
+                    </div>
+                    <iframe id="iframeTicket" src="" style="width: 100%; height: 100%; border: none; z-index: 1; background: transparent;"></iframe>
+                </div>
+                <div class="modal-footer bg-white border-top-0 d-flex justify-content-center flex-wrap gap-2">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                    <button type="button" class="btn btn-warning text-white fw-bold" onclick="enviarEmailDesdeModal()">
+                        <i class="bi bi-envelope-fill me-2"></i> Enviar Email
+                    </button>
+                    <button type="button" class="btn btn-primary fw-bold" onclick="imprimirTicketModal()">
+                        <i class="bi bi-printer-fill me-2"></i> Imprimir
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const API = 'api.php';
+        let currentUser = '';
+        let clientesCache = [];
+        let currentTicketId = null;
+        
+        // Estados
+        let isEditing = false;
+        let currentEditId = null;
+        let isEditingClient = false;
+        let currentClientEditId = null;
+        
+        let modalVentaBS = null;
+        let modalClienteBS = null;
+        let modalVerTicketBS = null;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const mv = document.getElementById('modalVenta');
+            if(mv) modalVentaBS = new bootstrap.Modal(mv);
+            const mc = document.getElementById('modalCliente');
+            if(mc) modalClienteBS = new bootstrap.Modal(mc);
+            const mvt = document.getElementById('modalVerTicket');
+            if(mvt) modalVerTicketBS = new bootstrap.Modal(mvt);
+        });
+
+        // --- FUNCIONES UI MÓVIL ---
+        function toggleMenuMobile() {
+            // Cierra el menú en móvil después de hacer clic
+            if (window.innerWidth <= 768) {
+                document.getElementById('wrapper').classList.remove('toggled');
+            }
+        }
+
+        // --- NAVEGACIÓN ---
+        function loadView(viewName, element) {
+            ['dashboard', 'ventas', 'clientes', 'reportes', 'mensajes', 'auditoria'].forEach(v => document.getElementById(`view-${v}`).style.display = 'none');
+            document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
+            document.getElementById(`view-${viewName}`).style.display = 'block';
+            if(element) element.classList.add('active');
+            if(viewName === 'dashboard') loadDashboardData();
+            if(viewName === 'ventas') loadVentasData();
+            if(viewName === 'clientes') loadClientesData();
+            if(viewName === 'reportes') generarReporte();
+            if(viewName === 'mensajes') loadMensajesData();
+            if(viewName === 'auditoria') loadAuditoriaData();
+        }
+
+        // --- AUTH ---
+        function toggleForms(form) {
+            ['formLogin', 'formRegister', 'formRecover'].forEach(f => document.getElementById(f).style.display = 'none');
+            if(form === 'login') { document.getElementById('formLogin').style.display = 'block'; document.getElementById('formTitle').innerText = 'Acceso Administrativo'; }
+            if(form === 'register') { document.getElementById('formRegister').style.display = 'block'; document.getElementById('formTitle').innerText = 'Registro Usuario'; }
+            if(form === 'recover') { document.getElementById('formRecover').style.display = 'block'; document.getElementById('formTitle').innerText = 'Recuperar Cuenta'; }
+        }
+        async function login() {
+            const correo = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPass').value;
+            try {
+                const res = await fetch(`${API}?action=login`, { method: 'POST', body: JSON.stringify({correo, password}) });
+                const data = await res.json();
+                if(data.status === 'success') {
+                    currentUser = data.user.nombre;
+                    document.getElementById('userNameDisplay').innerText = currentUser;
+                    document.getElementById('dashUser').innerText = currentUser;
+                    document.getElementById('loginSection').style.display = 'none';
+                    document.getElementById('wrapper').style.display = 'flex';
+                    loadView('dashboard', document.querySelector('.sidebar-item'));
+                } else Swal.fire('Error', data.message, 'error');
+            } catch(e) { Swal.fire('Error', 'Fallo conexión con servidor', 'error'); }
+        }
+        async function registerUser() {
+            const nombre = document.getElementById('regNombre').value;
+            const correo = document.getElementById('regEmail').value;
+            const password = document.getElementById('regPass').value;
+            if(!nombre || !correo || !password) return Swal.fire('Atención', 'Todos los campos son obligatorios', 'warning');
+            try {
+                const res = await fetch(`${API}?action=register`, { method: 'POST', body: JSON.stringify({nombre, correo, password}) });
+                const data = await res.json();
+                if(data.status==='success') { Swal.fire('Éxito', 'Cuenta creada. Ingresa ahora.', 'success'); toggleForms('login'); }
+                else Swal.fire('Error', data.message || 'Error al registrar', 'error');
+            } catch(e) { Swal.fire('Error', 'Fallo de conexión', 'error'); }
+        }
+        async function recoverPass() {
+            const correo = document.getElementById('recEmail').value;
+            const password = document.getElementById('recPass').value;
+            if(!correo || !password) return Swal.fire('Atención', 'Completa los campos', 'warning');
+            try {
+                const res = await fetch(`${API}?action=recover_password`, { method: 'POST', body: JSON.stringify({correo, password}) });
+                const data = await res.json();
+                if(data.status==='success') { Swal.fire('Listo', 'Contraseña actualizada', 'success'); toggleForms('login'); }
+                else Swal.fire('Error', data.message || 'Correo no encontrado', 'error');
+            } catch(e) { Swal.fire('Error', 'Fallo de conexión', 'error'); }
+        }
+        function logout() { location.reload(); }
+
+        // --- CLIENTES ---
+        function prepararCliente(modo, id = null) {
+            if(modo === 'crear') {
+                isEditingClient = false; currentClientEditId = null;
+                document.getElementById('modalClienteTitle').innerText = 'Nuevo Cliente';
+                document.getElementById('btnGuardarCliente').innerText = 'Guardar';
+                document.getElementById('newCliNombre').value = ''; document.getElementById('newCliCorreo').value = ''; document.getElementById('newCliTel').value = ''; document.getElementById('newCliDir').value = '';
+                modalClienteBS.show();
+            } else if (modo === 'editar') {
+                cargarDatosCliente(id);
+            }
+        }
+        async function cargarDatosCliente(id) {
+            try {
+                const res = await fetch(`${API}?action=get_cliente_single&id=${id}`);
+                const c = await res.json();
+                if(c) {
+                    isEditingClient = true; currentClientEditId = id;
+                    document.getElementById('modalClienteTitle').innerText = 'Editar Cliente';
+                    document.getElementById('btnGuardarCliente').innerText = 'Actualizar';
+                    document.getElementById('newCliNombre').value = c.nombre; document.getElementById('newCliCorreo').value = c.correo; document.getElementById('newCliTel').value = c.telefono; document.getElementById('newCliDir').value = c.direccion;
+                    modalClienteBS.show();
+                }
+            } catch(e) { Swal.fire('Error', 'No se cargaron los datos', 'error'); }
+        }
+        async function procesarGuardadoCliente() {
+            const nombre = document.getElementById('newCliNombre').value;
+            const correo = document.getElementById('newCliCorreo').value;
+            const telefono = document.getElementById('newCliTel').value;
+            const direccion = document.getElementById('newCliDir').value;
+            if(!nombre || !correo) return Swal.fire('Faltan Datos', 'Nombre y correo obligatorios', 'warning');
+
+            const action = isEditingClient ? 'update_cliente' : 'create_cliente';
+            try {
+                const res = await fetch(`${API}?action=${action}`, {
+                    method: 'POST', body: JSON.stringify({nombre, correo, telefono, direccion, usuario_actual: currentUser, id: currentClientEditId})
+                });
+                const data = await res.json();
+                if(data.status === 'success') {
+                    Swal.fire({icon:'success', title: isEditingClient?'Actualizado':'Registrado', timer:1500, showConfirmButton:false});
+                    modalClienteBS.hide(); loadClientesData();
+                } else Swal.fire('Error', data.message, 'error');
+            } catch(e) { Swal.fire('Error', 'Fallo conexión', 'error'); }
+        }
+
+        function buscarCliente() {
+            const term = document.getElementById('clienteSelect').value;
+            const matches = clientesCache.filter(c => 
+                c.nombre.toLowerCase().includes(term.toLowerCase()) ||
+                c.correo.toLowerCase().includes(term.toLowerCase())
+            );
+            const datalist = document.getElementById('clientesList');
+            datalist.innerHTML = '';
+            matches.forEach(c => {
+                const option = document.createElement('option');
+                option.value = c.id_cliente;
+                option.textContent = c.nombre + ' - ' + c.correo;
+                datalist.appendChild(option);
+            });
+            const selectedId = document.getElementById('clienteSelect').value;
+            if(selectedId && !isNaN(selectedId)) fillClienteInfo();
+        }
+
+        function actualizarPrecioProducto() {
+            const select = document.getElementById('prodModelo');
+            const opcion = select.options[select.selectedIndex];
+            const precio = opcion.getAttribute('data-precio');
+            if(precio) document.getElementById('prodMonto').value = precio;
+            else if(select.value !== 'Varios') document.getElementById('prodMonto').value = "";
+            actualizarVistaPrevia();
+        }
+        function fillClienteInfo() {
+            const id = document.getElementById('clienteSelect').value;
+            const c = clientesCache.find(x => x.id_cliente == id);
+            if(id) { document.getElementById('reciboPlaceholder').classList.add('d-none'); document.getElementById('reciboArea').classList.remove('d-none'); } else return;
+            if(c) { document.getElementById('cTel').value=c.telefono; document.getElementById('cDir').value=c.direccion; document.getElementById('rCliente').innerText=c.nombre; document.getElementById('rContacto').innerText=c.telefono; document.getElementById('rDireccion').innerText=c.direccion||"Lima"; }
+            actualizarVistaPrevia();
+        }
+        function actualizarVistaPrevia() {
+            const now = new Date(); document.getElementById('rFecha').innerText = `Fecha: ${now.toLocaleString()}`;
+            const modelo = document.getElementById('prodModelo').value; document.getElementById('rDetalle').innerText = modelo || "--";
+            const monto = parseFloat(document.getElementById('prodMonto').value) || 0;
+            const desc = parseFloat(document.getElementById('prodDesc').value) || 0;
+            const descDinero = monto * (desc/100); const total = monto - descDinero;
+            document.getElementById('rSubtotal').innerText = monto.toFixed(2); document.getElementById('rDescuento').innerText = descDinero.toFixed(2); document.getElementById('rTotal').innerText = total.toFixed(2);
+            document.getElementById('rMsg').innerText = document.getElementById('msgFinal').value;
+            
+            const cliente = document.getElementById('rCliente').innerText;
+            const qrTemp = `DULCE BOM\nCliente: ${cliente}\nTotal: S/ ${total.toFixed(2)}`;
+            generarQRCode(qrTemp);
+        }
+        function generarQRCode(texto) {
+            document.getElementById('qrcode').innerHTML = "";
+            new QRCode(document.getElementById("qrcode"), { text: texto, width: 80, height: 80 });
+        }
+        function abrirModalVenta(modo) {
+            if(modo === 'crear') {
+                isEditing = false; currentEditId = null;
+                document.getElementById('modalVentaTitle').innerText = 'Registrar Nuevo Pedido';
+                document.getElementById('modalVentaTitle').className = 'modal-title fw-bold text-success';
+                document.getElementById('btnActionVenta').innerHTML = 'Confirmar Venta';
+                document.getElementById('btnActionVenta').className = 'btn btn-success w-100 py-3 fw-bold fs-5 shadow-sm';
+                document.getElementById('clienteSelect').value = ""; document.getElementById('cTel').value = ""; document.getElementById('cDir').value = ""; 
+                document.getElementById('prodModelo').value = ""; 
+                document.getElementById('prodMonto').value = ""; document.getElementById('prodDesc').value = "0"; document.getElementById('msgFinal').value = "";
+                document.getElementById('reciboPlaceholder').classList.remove('d-none'); document.getElementById('reciboArea').classList.add('d-none');
+            }
+            modalVentaBS.show();
+        }
+        async function editarPedido(id) {
+            try {
+                const res = await fetch(`${API}?action=get_pedido_single&id=${id}`);
+                const data = await res.json();
+                if(!data) return;
+                document.getElementById('clienteSelect').value = data.id_cliente; fillClienteInfo();
+                document.getElementById('prodModelo').value = data.modelo_torta; 
+                document.getElementById('msgFinal').value = data.mensaje_personalizado;
+                const total = parseFloat(data.monto_total); const desc = parseFloat(data.descuento); const original = total + desc;
+                let pct = (original > 0) ? (desc / original) * 100 : 0;
+                document.getElementById('prodMonto').value = original.toFixed(2); document.getElementById('prodDesc').value = Math.round(pct);
+                isEditing = true; currentEditId = id;
+                document.getElementById('modalVentaTitle').innerText = `Editando Pedido #${id}`;
+                document.getElementById('modalVentaTitle').className = 'modal-title fw-bold text-primary';
+                document.getElementById('btnActionVenta').innerHTML = 'Guardar Cambios';
+                document.getElementById('btnActionVenta').className = 'btn btn-primary w-100 py-3 fw-bold fs-5 shadow-sm';
+                actualizarVistaPrevia();
+                if(data.codigo_qr && data.codigo_qr.startsWith('http')) generarQRCode(data.codigo_qr);
+                modalVentaBS.show(); 
+            } catch(e) { Swal.fire('Error', 'No cargó el pedido', 'error'); }
+        }
+        function procesarVenta() { if(isEditing) actualizarRecibo(); else guardarRecibo(); }
+        
+        async function guardarRecibo() {
+            const id = document.getElementById('clienteSelect').value; 
+            if(!id) return Swal.fire('Error', 'Selecciona cliente', 'warning');
+            const modelo = document.getElementById('prodModelo').value || "Varios";
+            const monto = parseFloat(document.getElementById('prodMonto').value) || 0;
+            const desc = parseFloat(document.getElementById('prodDesc').value) || 0;
+            const msg = document.getElementById('msgFinal').value;
+            const descDinero = monto * (desc/100); const total = monto - descDinero;
+            
+            const res = await fetch(`${API}?action=guardar_recibo`, { 
+                method: 'POST', 
+                body: JSON.stringify({ id_cliente: id, modelo, total, descuento: descDinero, mensaje: msg, qr: "PENDIENTE", usuario_actual: currentUser }) 
+            });
+            const data = await res.json();
+            if(data.status === 'success') {
+                const baseUrl = window.location.href.replace('index.html', '').replace('#', '');
+                const cleanUrl = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/';
+                const enlaceQr = `${cleanUrl}ticket.php?id=${data.id}`;
+                await fetch(`${API}?action=update_qr`, { method: 'POST', body: JSON.stringify({ id_recibo: data.id, qr: enlaceQr }) });
+                generarQRCode(enlaceQr); loadPedidosHistory(); 
+                Swal.fire({icon:'success', title:'Guardado', timer:1500, showConfirmButton:false});
+                setTimeout(() => modalVentaBS.hide(), 2000); 
+            } else Swal.fire('Error', 'No se pudo guardar', 'error');
+        }
+        
+        async function actualizarRecibo() {
+            const id = document.getElementById('clienteSelect').value;
+            const modelo = document.getElementById('prodModelo').value;
+            const monto = parseFloat(document.getElementById('prodMonto').value);
+            const desc = parseFloat(document.getElementById('prodDesc').value);
+            const msg = document.getElementById('msgFinal').value;
+            const descDinero = monto * (desc/100); const total = monto - descDinero;
+            const baseUrl = window.location.href.replace('index.html', '').replace('#', '');
+            const cleanUrl = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/';
+            const enlaceQr = `${cleanUrl}ticket.php?id=${currentEditId}`;
+            const res = await fetch(`${API}?action=update_recibo`, { method: 'POST', body: JSON.stringify({ id_recibo: currentEditId, id_cliente: id, modelo, total, descuento: descDinero, mensaje: msg, qr: enlaceQr, usuario_actual: currentUser }) });
+            if((await res.json()).status === 'success') { generarQRCode(enlaceQr); loadPedidosHistory(); Swal.fire({icon:'success', title:'Actualizado', timer:1000, showConfirmButton:false}); setTimeout(() => modalVentaBS.hide(), 1500); }
+        }
+        
+        // --- EMAIL (PREVIEW) ---
+        function enviarEmail() {
+            const cliente = document.getElementById('rCliente').innerText;
+            const total = document.getElementById('rTotal').innerText;
+            const body = `Hola ${cliente}, aquí tienes tu recibo por S/ ${total}. ¡Gracias por elegir Dulce Bom!`;
+            window.location.href = `mailto:?subject=Recibo Dulce Bom&body=${body}`;
+        }
+
+        function eliminarPedido(id) {
+            Swal.fire({title:'¿Eliminar?', icon:'warning', showCancelButton:true, confirmButtonText:'Sí'}).then(async (r) => {
+                if(r.isConfirmed) { await fetch(`${API}?action=delete_pedido`, { method: 'POST', body: JSON.stringify({id, usuario: currentUser}) }); loadPedidosHistory(); Swal.fire('Eliminado', '', 'success'); }
+            });
+        }
+
+        async function generarReporte() {
+            const fechaInicio = document.getElementById('fechaInicio').value;
+            const fechaFin = document.getElementById('fechaFin').value;
+            try {
+                const url = fechaInicio && fechaFin ? `${API}?action=get_reportes&fecha_inicio=${fechaInicio}&fecha_fin=${fechaFin}` : `${API}?action=get_reportes`;
+                const res = await fetch(url); const data = await res.json();
+                if(data.status === 'success') {
+                    document.getElementById('reporteResumen').innerHTML = `<div class="row g-3 mb-3"><div class="col-md-4"><div class="alert alert-success mb-0"><strong>Total Ventas:</strong> S/ ${data.total_ventas}</div></div><div class="col-md-4"><div class="alert alert-warning mb-0"><strong>Descuentos:</strong> S/ ${data.total_descuentos}</div></div><div class="col-md-4"><div class="alert alert-info mb-0"><strong>Cantidad:</strong> ${data.cantidad}</div></div></div>`;
+                    const tb = document.getElementById('tableReportes'); tb.innerHTML = '';
+                    data.reportes.forEach(r => { tb.innerHTML += `<tr><td>#${r.id_recibo}</td><td>${r.fecha_emision}</td><td>${r.nombre}</td><td>${r.telefono}</td><td>${r.modelo_torta}</td><td class="fw-bold text-success">S/ ${parseFloat(r.monto_total).toFixed(2)}</td><td class="text-danger">S/ ${parseFloat(r.descuento).toFixed(2)}</td></tr>`; });
+                }
+            } catch(e) { Swal.fire('Error', 'Fallo de conexión', 'error'); }
+        }
+
+        async function loadMensajesData() {
+            try { const d = await (await fetch(`${API}?action=get_mensajes`)).json(); const tb = document.getElementById('tableMensajes'); tb.innerHTML = ''; d.forEach(m => { tb.innerHTML += `<tr><td>#${m.id_mensaje}</td><td>${m.texto}</td><td class="text-end"><button onclick="eliminarMensaje(${m.id_mensaje})" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash-fill"></i></button></td></tr>`; }); } catch(e) {}
+        }
+
+        async function crearMensaje() {
+            const { value: texto } = await Swal.fire({ title: 'Nuevo Mensaje', input: 'textarea', showCancelButton: true, confirmButtonText: 'Guardar' });
+            if (texto) { await fetch(`${API}?action=create_mensaje`, { method: 'POST', body: JSON.stringify({ texto, usuario_actual: currentUser }) }); loadMensajesData(); Swal.fire({icon:'success', title:'Guardado', timer:1000, showConfirmButton:false}); }
+        }
+
+        async function eliminarMensaje(id) {
+            Swal.fire({ title: '¿Eliminar?', icon: 'warning', showCancelButton: true, confirmButtonText: 'Sí' }).then(async (r) => { if(r.isConfirmed) { await fetch(`${API}?action=delete_mensaje`, { method: 'POST', body: JSON.stringify({ id, usuario_actual: currentUser }) }); loadMensajesData(); } });
+        }
+
+        // --- FUNCIONES MODAL VER TICKET (NUEVO) ---
+        function verTicket(id) {
+            currentTicketId = id;
+            const iframe = document.getElementById('iframeTicket');
+            iframe.src = `ticket.php?id=${id}`;
+            modalVerTicketBS.show();
+        }
+        
+        function imprimirTicketModal() {
+            const iframe = document.getElementById('iframeTicket');
+            if (iframe && iframe.contentWindow) { iframe.contentWindow.print(); }
+        }
+
+        async function enviarEmailDesdeModal() {
+            if(!currentTicketId) return;
+            try {
+                const res = await fetch(`${API}?action=get_pedido_single&id=${currentTicketId}`);
+                const data = await res.json();
+                if(!data) { Swal.fire('Error', 'Datos no encontrados', 'error'); return; }
+                
+                const cliente = data.cliente_nombre || "Cliente";
+                const total = parseFloat(data.monto_total).toFixed(2);
+                const fecha = data.fecha_emision;
+                const producto = data.modelo_torta;
+                const subtotal = (parseFloat(data.monto_total) + parseFloat(data.descuento)).toFixed(2);
+                
+                const subject = "Comprobante de Pago - Dulce Bom";
+                const body = `Hola ${cliente},%0D%0A%0D%0A` +
+                             `¡Gracias por elegir Dulce Bom! Aquí tienes tu recibo:%0D%0A%0D%0A` +
+                             `====================================%0D%0A` +
+                             `       COMPROBANTE DIGITAL          %0D%0A` +
+                             `====================================%0D%0A` +
+                             `📅 Fecha: ${fecha}%0D%0A` +
+                             `👤 Cliente: ${cliente}%0D%0A` +
+                             `------------------------------------%0D%0A` +
+                             `🎂 Producto: ${producto}%0D%0A` +
+                             `💰 Subtotal: S/ ${subtotal}%0D%0A` +
+                             `✅ TOTAL: S/ ${total}%0D%0A` +
+                             `====================================%0D%0A%0D%0A` +
+                             `Atentamente,%0D%0A` +
+                             `Dulce Bom`;
+                             
+                window.location.href = `mailto:?subject=${subject}&body=${body}`;
+            } catch(e) { Swal.fire('Error', 'No se pudo preparar el correo', 'error'); }
+        }
+
+        async function loadDashboardData() { try { const d = await (await fetch(`${API}?action=get_dashboard_stats`)).json(); document.getElementById('dashIngresos').innerText=`S/ ${d.ingresos}`; document.getElementById('dashPendientes').innerText=d.pendientes; const tb=document.getElementById('tableTopClientes'); tb.innerHTML=''; d.top_clientes.forEach(c => tb.innerHTML+=`<tr><td class="ps-4 fw-bold">${c.nombre}</td><td>${c.pedidos}</td><td>S/ ${parseFloat(c.total_comprado).toFixed(2)}</td><td><span class="badge bg-success">Ok</span></td></tr>`); } catch(e){} }
+        async function loadVentasData() { try { clientesCache = await (await fetch(`${API}?action=get_clientes`)).json(); buscarCliente(); const sm=document.getElementById('msgSelect'); sm.innerHTML='<option value="">-- Rápidos --</option>'; (await (await fetch(`${API}?action=get_mensajes`)).json()).forEach(m => sm.innerHTML+=`<option value="${m.texto}">${m.texto}</option>`); loadPedidosHistory(); } catch(e){} }
+        async function loadPedidosHistory() { try { const d = await (await fetch(`${API}?action=get_pedidos`)).json(); const tb = document.getElementById('tablePedidosVentas'); tb.innerHTML=''; d.forEach(p => { tb.innerHTML+=`<tr><td class="ps-4 fw-bold">#${p.id_recibo}</td><td>${p.fecha_emision}</td><td>${p.nombre}</td><td>${p.modelo_torta}</td><td class="fw-bold text-success">S/ ${parseFloat(p.monto_total).toFixed(2)}</td><td><button onclick="verTicket(${p.id_recibo})" class="btn btn-sm btn-outline-success me-1" title="Ver Recibo"><i class="bi bi-receipt"></i></button><button onclick="editarPedido(${p.id_recibo})" class="btn btn-sm btn-outline-primary me-1"><i class="bi bi-pencil-square"></i></button><button onclick="eliminarPedido(${p.id_recibo})" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash-fill"></i></button></td></tr>`; }); } catch(e){} }
+        async function loadClientesData() { try { const d = await (await fetch(`${API}?action=get_clientes`)).json(); const tb = document.getElementById('tableClientesFull'); tb.innerHTML=''; d.forEach(c => { tb.innerHTML+=`<tr><td class="ps-4 fw-bold">${c.nombre}</td><td>${c.correo}</td><td>${c.telefono}</td><td>${c.direccion}</td><td class="text-end pe-4"><button onclick="prepararCliente('editar', ${c.id_cliente})" class="btn btn-sm btn-outline-primary" title="Editar datos"><i class="bi bi-pencil-square"></i></button></td></tr>`; }); } catch(e){} }
+        async function loadAuditoriaData() { try { const d = await (await fetch(`${API}?action=get_auditoria`)).json(); const tb=document.getElementById('tableAuditoria'); tb.innerHTML=''; d.forEach(a => tb.innerHTML+=`<tr><td>${a.fecha}</td><td class="fw-bold">${a.usuario}</td><td>${a.accion}</td><td>${a.detalle}</td></tr>`); } catch(e){} }
+    </script>
+</body>
+</html>
